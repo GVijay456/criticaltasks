@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --canvas:#0D1F33;
+    --grid-line:#16324D;
+    --ink:#DCEEFB;
+    --ink-dim:#7FA1BE;
+    --accent:#F2A93B;
+    --accent-soft:rgba(242,169,59,0.14);
+    --done:#5FBF8F;
+    --danger:#E0785F;
+    --card-bg:#12283F;
+    --card-bg-hover:#152E49;
+    --border:#26496C;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    background-color:var(--canvas);
+    background-image:
+      repeating-linear-gradient(0deg, var(--grid-line) 0px, var(--grid-line) 1px, transparent 1px, transparent 32px),
+      repeating-linear-gradient(90deg, var(--grid-line) 0px, var(--grid-line) 1px, transparent 1px, transparent 32px);
+    color:var(--ink);
+    font-family:'IBM Plex Sans', sans-serif;
+    padding:40px 24px 80px;
+  }
+  .wrap{max-width:760px;margin:0 auto;}
+
+  .titleblock{
+    display:flex;justify-content:space-between;align-items:flex-end;gap:24px;
+    border-bottom:2px solid var(--border);padding-bottom:18px;margin-bottom:28px;flex-wrap:wrap;
+  }
+  .titleblock h1{
+    font-family:'IBM Plex Mono', monospace;font-weight:700;font-size:28px;
+    letter-spacing:0.5px;margin:0 0 4px 0;color:var(--ink);
+  }
+  .titleblock .tagline{font-size:13px;color:var(--ink-dim);font-style:italic;margin:0;}
+  .stamp{
+    font-family:'IBM Plex Mono', monospace;font-size:11px;border:1px solid var(--border);
+    padding:8px 12px;display:grid;grid-template-columns:auto auto;gap:2px 14px;
+    color:var(--ink-dim);white-space:nowrap;
+  }
+  .stamp b{color:var(--ink);font-weight:600;}
+  .reset-link{
+    grid-column:1 / -1;background:none;border:none;color:var(--ink-dim);
+    font-family:'IBM Plex Mono', monospace;font-size:10px;text-decoration:underline;
+    cursor:pointer;padding:2px 0 0;text-align:left;
+  }
+  .reset-link:hover{color:var(--danger);}
+  .reset-confirm{display:flex;gap:8px;align-items:center;grid-column:1/-1;}
+  .reset-confirm span{font-size:10px;color:var(--danger);}
+  .reset-confirm button{
+    font-family:'IBM Plex Mono', monospace;font-size:10px;background:none;
+    border:1px solid var(--border);color:var(--ink-dim);padding:2px 8px;
+    cursor:pointer;border-radius:2px;
+  }
+  .reset-confirm button.yes{border-color:var(--danger);color:var(--danger);}
+
+  .draft-row{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:30px;}
+  .draft-row .prompt{color:var(--accent);font-family:'IBM Plex Mono', monospace;font-size:16px;}
+  .draft-row input[type="text"]{
+    flex:1;background:transparent;border:none;outline:none;color:var(--ink);
+    font-family:'IBM Plex Sans', sans-serif;font-size:15px;padding:6px 2px;
+  }
+  .draft-row input[type="text"]::placeholder{color:var(--ink-dim);}
+  .draft-row button{
+    font-family:'IBM Plex Mono', monospace;font-size:12px;font-weight:600;letter-spacing:0.5px;
+    background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent);
+    border-radius:2px;padding:8px 14px;cursor:pointer;white-space:nowrap;
+  }
+  .draft-row button:hover{background:var(--accent);color:var(--canvas);}
+  .draft-row button:disabled{opacity:0.5;cursor:default;background:var(--accent-soft);color:var(--accent);}
+
+  .loading-line{font-family:'IBM Plex Mono', monospace;font-size:12px;color:var(--ink-dim);margin:-18px 0 26px 2px;display:none;}
+  .loading-line.active{display:block;}
+  .cursor-blink{display:inline-block;color:var(--accent);animation:blink 1s step-end infinite;}
+  @keyframes blink{50%{opacity:0;}}
+
+  .rfi{border:1px solid var(--accent);background:var(--accent-soft);border-radius:3px;padding:16px 18px 18px;margin:-16px 0 30px;display:none;}
+  .rfi.active{display:block;}
+  .rfi-header{font-family:'IBM Plex Mono', monospace;font-size:11px;font-weight:600;letter-spacing:1px;color:var(--accent);margin-bottom:2px;}
+  .rfi-sub{font-size:12px;color:var(--ink-dim);margin-bottom:14px;}
+  .rfi-q{margin-bottom:12px;}
+  .rfi-q label{display:block;font-size:13px;color:var(--ink);margin-bottom:5px;line-height:1.4;}
+  .rfi-q label .qnum{color:var(--accent);font-family:'IBM Plex Mono', monospace;margin-right:6px;}
+  .rfi-q textarea{
+    width:100%;background:var(--canvas);border:1px solid var(--border);border-radius:2px;
+    color:var(--ink);font-family:'IBM Plex Sans', sans-serif;font-size:13px;padding:8px 10px;
+    resize:vertical;min-height:36px;outline:none;
+  }
+  .rfi-q textarea:focus{border-color:var(--accent);}
+  .rfi-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+  .rfi-actions button{font-family:'IBM Plex Mono', monospace;font-size:11px;font-weight:600;border-radius:2px;padding:8px 14px;cursor:pointer;letter-spacing:0.3px;}
+  .rfi-submit{background:var(--accent);color:var(--canvas);border:1px solid var(--accent);}
+  .rfi-submit:hover{opacity:0.9;}
+  .rfi-skip{background:transparent;color:var(--ink-dim);border:1px solid var(--border);}
+  .rfi-skip:hover{color:var(--ink);border-color:var(--ink-dim);}
+
+  .section-label{display:flex;align-items:center;gap:12px;font-family:'IBM Plex Mono', monospace;font-size:12px;font-weight:600;letter-spacing:1.5px;color:var(--ink-dim);margin:0 0 14px;}
+  .section-label .line{flex:1;height:1px;background:var(--border);}
+  .empty-note{font-size:13px;color:var(--ink-dim);font-style:italic;margin-bottom:30px;}
+
+  .card{
+    position:relative;display:flex;gap:14px;border:1px solid var(--border);background:var(--card-bg);
+    border-radius:3px;padding:14px 16px;margin-bottom:10px;cursor:pointer;
+    transition:transform .15s ease, background .15s ease;border-left:3px solid var(--accent);
+  }
+  .card:hover{background:var(--card-bg-hover);transform:translateY(-1px);}
+  .card.done{border-left-color:var(--done);opacity:0.6;}
+  .card .idx{font-family:'IBM Plex Mono', monospace;font-size:26px;font-weight:600;color:var(--border);line-height:1;min-width:34px;}
+  .card-body{flex:1;min-width:0;}
+  .card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .card-title{font-size:15px;font-weight:600;color:var(--ink);line-height:1.35;}
+  .card.done .card-title{text-decoration:line-through;color:var(--ink-dim);}
+  .card-scope{font-family:'IBM Plex Mono', monospace;font-size:11.5px;color:var(--ink-dim);margin-top:5px;line-height:1.5;}
+  .card-scope b{color:var(--accent);font-weight:600;}
+  .card-controls{display:flex;gap:8px;align-items:flex-start;flex-shrink:0;}
+  .checkbtn, .delbtn{
+    width:20px;height:20px;border:1px solid var(--border);border-radius:2px;background:transparent;
+    color:var(--ink-dim);cursor:pointer;display:flex;align-items:center;justify-content:center;
+    font-size:12px;line-height:1;flex-shrink:0;
+  }
+  .checkbtn:hover{border-color:var(--done);color:var(--done);}
+  .checkbtn.checked{background:var(--done);border-color:var(--done);color:var(--canvas);}
+  .delbtn:hover{border-color:var(--danger);color:var(--danger);}
+  .tolerance-row{margin-top:10px;display:flex;align-items:center;gap:8px;}
+  .tolerance-label{font-family:'IBM Plex Mono', monospace;font-size:9.5px;letter-spacing:1px;color:var(--ink-dim);}
+  .card-detail{margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);display:none;font-size:12.5px;color:var(--ink-dim);line-height:1.6;}
+  .card-detail.open{display:block;}
+  .card-detail div{margin-bottom:4px;}
+  .card-detail b{color:var(--accent);}
+
+  .done-toggle{font-family:'IBM Plex Mono', monospace;font-size:11px;color:var(--ink-dim);background:none;border:none;cursor:pointer;text-decoration:underline;padding:0;margin-bottom:12px;}
+  .done-toggle:hover{color:var(--ink);}
+  .apierr{font-family:'IBM Plex Mono', monospace;font-size:11px;color:var(--danger);margin:-18px 0 26px 2px;display:none;}
+  .apierr.active{display:block;}
+
+  a{color:var(--accent);}
+
+  @media (max-width:600px){
+    .titleblock{flex-direction:column;align-items:flex-start;}
+    .stamp{width:100%;grid-template-columns:auto 1fr;}
+    .card{padding:12px;gap:10px;}
+    .card .idx{font-size:20px;min-width:26px;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important;transition:none !important;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="titleblock">
+    <div>
+      <h1>TASK LEDGER</h1>
+      <p class="tagline">drafted to spec, not to guess</p>
+    </div>
+    <div class="stamp" id="stamp">
+      <span>SHEET NO.</span><b id="sheetNo">001</b>
+      <span>DATE</span><b id="dateField">—</b>
+      <span>DRAWN BY</span><b>VIJAY</b>
+      <button class="reset-link" id="resetLink">reset ledger</button>
+    </div>
+  </div>
+
+  <div class="draft-row">
+    <span class="prompt">&gt;</span>
+    <input type="text" id="taskInput" placeholder="what needs doing?" maxlength="200">
+    <button id="draftBtn">DRAFT →</button>
+  </div>
+  <div class="loading-line" id="loadingLine">reviewing<span class="cursor-blink">_</span></div>
+  <div class="apierr" id="apiErr"></div>
+
+  <div class="rfi" id="rfiPanel">
+    <div class="rfi-header">REQUEST FOR INFORMATION</div>
+    <div class="rfi-sub" id="rfiSub"></div>
+    <div id="rfiQuestions"></div>
+    <div class="rfi-actions">
+      <button class="rfi-submit" id="rfiSubmit">SUBMIT SPEC →</button>
+      <button class="rfi-skip" id="rfiSkip">ADD AS-IS, UNSPECIFIED</button>
+    </div>
+  </div>
+
+  <div class="section-label"><span id="openLabel">OPEN (0)</span><span class="line"></span></div>
+  <div id="openList"></div>
+  <p class="empty-note" id="emptyNote" style="display:none;">nothing drafted yet — the ledger is blank.</p>
+
+  <button class="done-toggle" id="doneToggle" style="display:none;"></button>
+  <div id="doneList"></div>
+
+</div>
+
+<script>
+(function(){
+  var STORAGE_KEY = 'criticaltasks.tasks.v1';
+  var COUNTER_KEY = 'criticaltasks.counter.v1';
+  var tasks = [];
+  var counter = 0;
+  var pendingRaw = '';
+  var pendingQuestions = [];
+  var doneExpanded = false;
+
+  var els = {
+    taskInput: document.getElementById('taskInput'),
+    draftBtn: document.getElementById('draftBtn'),
+    loadingLine: document.getElementById('loadingLine'),
+    apiErr: document.getElementById('apiErr'),
+    rfiPanel: document.getElementById('rfiPanel'),
+    rfiSub: document.getElementById('rfiSub'),
+    rfiQuestions: document.getElementById('rfiQuestions'),
+    rfiSubmit: document.getElementById('rfiSubmit'),
+    rfiSkip: document.getElementById('rfiSkip'),
+    openLabel: document.getElementById('openLabel'),
+    openList: document.getElementById('openList'),
+    emptyNote: document.getElementById('emptyNote'),
+    doneToggle: document.getElementById('doneToggle'),
+    doneList: document.getElementById('doneList'),
+    sheetNo: document.getElementById('sheetNo'),
+    dateField: document.getElementById('dateField'),
+    stamp: document.getElementById('stamp')
+  };
+
+  function pad(n){ return String(n).padStart(3,'0'); }
+  function setDate(){
+    var d = new Date();
+    els.dateField.textContent = d.toLocaleDateString('en-US',{day:'2-digit',month:'short',year:'numeric'}).toUpperCase();
+  }
+
+  function loadData(){
+    try{ tasks = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }catch(e){ tasks = []; }
+    try{ counter = parseInt(localStorage.getItem(COUNTER_KEY) || '0', 10) || 0; }catch(e){ counter = 0; }
+    render();
+  }
+  function saveTasks(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }catch(e){} }
+  function saveCounter(){ try{ localStorage.setItem(COUNTER_KEY, String(counter)); }catch(e){} }
+
+  function toleranceBlock(level){
+    var svg, label;
+    if(level === 'precise'){
+      svg = '<svg width="90" height="14" viewBox="0 0 90 14"><line x1="3" y1="7" x2="87" y2="7" stroke="#F2A93B" stroke-width="1.4"/><path d="M3 3 L3 11 M87 3 L87 11" stroke="#F2A93B" stroke-width="1.4"/><path d="M3 7 L9 4.3 M3 7 L9 9.7" stroke="#F2A93B" stroke-width="1.4" fill="none"/><path d="M87 7 L81 4.3 M87 7 L81 9.7" stroke="#F2A93B" stroke-width="1.4" fill="none"/></svg>';
+      label = 'SPEC: TIGHT';
+    } else if(level === 'partial'){
+      svg = '<svg width="90" height="14" viewBox="0 0 90 14"><line x1="3" y1="7" x2="45" y2="7" stroke="#F2A93B" stroke-width="1.4"/><line x1="45" y1="7" x2="87" y2="7" stroke="#F2A93B" stroke-width="1.4" stroke-dasharray="3 3"/><path d="M3 3 L3 11" stroke="#F2A93B" stroke-width="1.4"/><path d="M3 7 L9 4.3 M3 7 L9 9.7" stroke="#F2A93B" stroke-width="1.4" fill="none"/></svg>';
+      label = 'SPEC: PARTIAL';
+    } else {
+      svg = '<svg width="90" height="14" viewBox="0 0 90 14"><line x1="3" y1="7" x2="87" y2="7" stroke="#7FA1BE" stroke-width="1.2" stroke-dasharray="2 4"/></svg>';
+      label = 'SPEC: ROUGH';
+    }
+    return '<div class="tolerance-row">'+svg+'<span class="tolerance-label">'+label+'</span></div>';
+  }
+
+  function render(){
+    setDate();
+    els.sheetNo.textContent = pad(counter);
+    var open = tasks.filter(function(t){return !t.done;});
+    var done = tasks.filter(function(t){return t.done;});
+    els.openLabel.textContent = 'OPEN (' + open.length + ')';
+    els.emptyNote.style.display = (tasks.length === 0) ? 'block' : 'none';
+    els.openList.innerHTML = open.map(cardHtml).join('');
+    els.doneList.innerHTML = doneExpanded ? done.map(cardHtml).join('') : '';
+    if(done.length > 0){
+      els.doneToggle.style.display = 'block';
+      els.doneToggle.textContent = doneExpanded ? '▲ hide done (' + done.length + ')' : '▼ show done (' + done.length + ')';
+    } else {
+      els.doneToggle.style.display = 'none';
+    }
+    attachCardHandlers();
+  }
+
+  function cardHtml(t){
+    var idx = String(tasks.indexOf(t) + 1).padStart(2,'0');
+    var scopeHtml = t.scope ? '<div class="card-scope"><b>scope:</b> ' + escapeHtml(t.scope) + '</div>' : '';
+    var detailBits = [];
+    if(t.goal) detailBits.push('<div><b>serves:</b> ' + escapeHtml(t.goal) + '</div>');
+    if(t.blocker) detailBits.push('<div><b>blocked by:</b> ' + escapeHtml(t.blocker) + '</div>');
+    var detailHtml = detailBits.length ? '<div class="card-detail" data-detail="'+t.id+'">' + detailBits.join('') + '</div>' : '';
+    return (
+      '<div class="card '+(t.done?'done':'')+'" data-id="'+t.id+'">' +
+        '<div class="idx">'+idx+'</div>' +
+        '<div class="card-body">' +
+          '<div class="card-top">' +
+            '<div class="card-title">'+escapeHtml(t.title)+'</div>' +
+            '<div class="card-controls">' +
+              '<button class="checkbtn '+(t.done?'checked':'')+'" data-action="toggle" data-id="'+t.id+'" title="mark done">'+(t.done?'✓':'')+'</button>' +
+              '<button class="delbtn" data-action="delete" data-id="'+t.id+'" title="delete">×</button>' +
+            '</div>' +
+          '</div>' +
+          scopeHtml +
+          toleranceBlock(t.specLevel) +
+          detailHtml +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function escapeHtml(s){
+    var d = document.createElement('div');
+    d.textContent = s || '';
+    return d.innerHTML;
+  }
+
+  function attachCardHandlers(){
+    document.querySelectorAll('[data-action="toggle"]').forEach(function(btn){
+      btn.onclick = function(e){
+        e.stopPropagation();
+        var id = btn.getAttribute('data-id');
+        var t = tasks.find(function(x){return x.id === id;});
+        if(t){ t.done = !t.done; saveTasks(); render(); }
+      };
+    });
+    document.querySelectorAll('[data-action="delete"]').forEach(function(btn){
+      btn.onclick = function(e){
+        e.stopPropagation();
+        var id = btn.getAttribute('data-id');
+        tasks = tasks.filter(function(x){return x.id !== id;});
+        saveTasks(); render();
+      };
+    });
+    document.querySelectorAll('.card').forEach(function(card){
+      card.onclick = function(){
+        var detail = card.querySelector('.card-detail');
+        if(detail){ detail.classList.toggle('open'); }
+      };
+    });
+  }
+
+  els.doneToggle.onclick = function(){ doneExpanded = !doneExpanded; render(); };
+
+  var resetLink = document.getElementById('resetLink');
+  resetLink.onclick = function(){
+    els.stamp.querySelectorAll('.reset-link, .reset-confirm').forEach(function(n){ n.remove(); });
+    var confirmRow = document.createElement('div');
+    confirmRow.className = 'reset-confirm';
+    confirmRow.innerHTML = '<span>clear entire ledger?</span><button class="yes">yes, clear</button><button class="no">cancel</button>';
+    els.stamp.appendChild(confirmRow);
+    confirmRow.querySelector('.yes').onclick = function(){
+      tasks = []; counter = 0;
+      saveTasks(); saveCounter();
+      render();
+      confirmRow.remove();
+      restoreResetLink();
+    };
+    confirmRow.querySelector('.no').onclick = function(){
+      confirmRow.remove();
+      restoreResetLink();
+    };
+  };
+  function restoreResetLink(){
+    var b = document.createElement('button');
+    b.className = 'reset-link'; b.id = 'resetLink'; b.textContent = 'reset ledger';
+    els.stamp.appendChild(b);
+    b.onclick = resetLink.onclick;
+  }
+
+  function showError(msg){
+    els.apiErr.textContent = msg;
+    els.apiErr.classList.add('active');
+  }
+  function clearError(){
+    els.apiErr.classList.remove('active');
+  }
+
+  async function callClarify(rawTask){
+    var r = await fetch('/api/clarify', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ rawTask: rawTask })
+    });
+    if(!r.ok) throw new Error('clarify request failed');
+    return r.json();
+  }
+  async function callSynthesize(rawTask, qa){
+    var r = await fetch('/api/synthesize', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ rawTask: rawTask, qa: qa })
+    });
+    if(!r.ok) throw new Error('synthesize request failed');
+    return r.json();
+  }
+
+  function addTaskDirect(title, specLevel, scope, goal, blocker){
+    counter += 1;
+    tasks.push({
+      id: 't' + Date.now() + Math.random().toString(36).slice(2,7),
+      title: title, scope: scope || '', goal: goal || '', blocker: blocker || '',
+      specLevel: specLevel, done: false, createdAt: Date.now()
+    });
+    saveTasks(); saveCounter(); render();
+  }
+
+  function showLoading(text){
+    els.loadingLine.innerHTML = text + '<span class="cursor-blink">_</span>';
+    els.loadingLine.classList.add('active');
+  }
+  function hideLoading(){ els.loadingLine.classList.remove('active'); }
+
+  function openRfi(questions){
+    pendingQuestions = questions;
+    els.rfiSub.textContent = 'the task reads a little open-ended — a few specifics before it goes on the ledger:';
+    els.rfiQuestions.innerHTML = questions.map(function(q, i){
+      return '<div class="rfi-q"><label><span class="qnum">'+(i+1)+'.</span>'+escapeHtml(q)+'</label><textarea data-qidx="'+i+'" rows="1"></textarea></div>';
+    }).join('');
+    els.rfiPanel.classList.add('active');
+    var first = els.rfiQuestions.querySelector('textarea');
+    if(first) first.focus();
+  }
+  function closeRfi(){
+    els.rfiPanel.classList.remove('active');
+    els.rfiQuestions.innerHTML = '';
+    pendingQuestions = [];
+    pendingRaw = '';
+  }
+
+  async function handleDraft(){
+    var raw = els.taskInput.value.trim();
+    if(!raw) return;
+    pendingRaw = raw;
+    clearError();
+    els.draftBtn.disabled = true;
+    els.taskInput.disabled = true;
+    showLoading('reviewing');
+    try{
+      var result = await callClarify(raw);
+      hideLoading();
+      if(result && result.needs_clarification && result.questions && result.questions.length){
+        openRfi(result.questions.slice(0,3));
+      } else {
+        addTaskDirect(raw, 'precise', '', '', '');
+        els.taskInput.value = '';
+      }
+    }catch(e){
+      hideLoading();
+      showError('couldn\'t reach the clarify service — added as-is instead.');
+      addTaskDirect(raw, 'rough', '', '', '');
+      els.taskInput.value = '';
+    }
+    els.draftBtn.disabled = false;
+    els.taskInput.disabled = false;
+    els.taskInput.focus();
+  }
+
+  els.draftBtn.onclick = handleDraft;
+  els.taskInput.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){ handleDraft(); }
+  });
+
+  els.rfiSkip.onclick = function(){
+    addTaskDirect(pendingRaw, 'rough', '', '', '');
+    closeRfi();
+    els.taskInput.value = '';
+  };
+
+  els.rfiSubmit.onclick = async function(){
+    var textareas = els.rfiQuestions.querySelectorAll('textarea');
+    var answers = Array.prototype.map.call(textareas, function(ta){ return ta.value.trim(); });
+    var answeredCount = answers.filter(function(a){return a.length > 0;}).length;
+    var qa = pendingQuestions.map(function(q, i){ return { question: q, answer: answers[i] || '' }; });
+
+    els.rfiSubmit.disabled = true;
+    els.rfiSkip.disabled = true;
+    clearError();
+    showLoading('specifying scope');
+    try{
+      var result = await callSynthesize(pendingRaw, qa);
+      hideLoading();
+      var level = answeredCount === 0 ? 'rough' : (answeredCount === pendingQuestions.length ? 'precise' : 'partial');
+      addTaskDirect(result.title || pendingRaw, level, result.scope || '', result.goal || '', result.blocker || '');
+    }catch(e){
+      hideLoading();
+      showError('couldn\'t reach the synthesize service — added with partial spec.');
+      addTaskDirect(pendingRaw, 'partial', '', '', '');
+    }
+    els.rfiSubmit.disabled = false;
+    els.rfiSkip.disabled = false;
+    closeRfi();
+    els.taskInput.value = '';
+  };
+
+  loadData();
+})();
+</script>
+</body>
+</html>
